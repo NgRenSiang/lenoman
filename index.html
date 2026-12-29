@@ -1,0 +1,468 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+<meta name="theme-color" content="#f6efe0" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<title>雷诺曼占卜工作台 · Lenormand Studio</title>
+<meta name="description" content="雷诺曼占卜工作台：抽牌排盘、36 牌图鉴、占卜日记，可离线使用。" />
+<meta name="mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-title" content="雷诺曼" />
+<link rel="manifest" href="manifest.webmanifest" />
+<link rel="icon" type="image/png" href="icons/icon-192.png" />
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
+<link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+<div class="app-shell">
+  <!-- Header -->
+  <header class="app-header">
+    <div class="brand">
+      <div class="brand-emblem" aria-hidden="true">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#e8cc93" stroke-width="1.5">
+          <circle cx="12" cy="12" r="9" stroke-opacity="0.6"/>
+          <path d="M12 2.5 L14.2 9.8 L21.5 12 L14.2 14.2 L12 21.5 L9.8 14.2 L2.5 12 L9.8 9.8 Z" fill="rgba(232,204,147,0.22)"/>
+        </svg>
+      </div>
+      <div>
+        <h1 class="brand-title">雷诺曼占卜工作台</h1>
+        <div class="brand-sub">PETIT LENORMAND</div>
+      </div>
+    </div>
+    <span class="header-badge" id="headerCountBadge">36 牌完备</span>
+  </header>
+
+  <!-- Main Content -->
+  <main class="app-main" id="appMain">
+    <!-- TAB 1: 抽牌排盘 -->
+    <section class="tab-panel active" id="tab-draw">
+      <div class="segmented" role="tablist">
+        <button id="modeRandomBtn" class="active" onclick="setDrawMode('random')">✦ 随机抽牌模式</button>
+        <button id="modePhysicalBtn" onclick="setDrawMode('physical')">◈ 实体牌录入模式</button>
+      </div>
+
+      <div class="panel-box">
+        <div class="section-title">
+          <span>问卜事项与牌阵</span>
+          <span class="muted-hint" id="spreadDescLabel">单张聚焦今日核心能量</span>
+        </div>
+        <input id="questionInput" class="input-field" type="text" maxlength="120" placeholder="静心输入所问之事（例如：本月合作项目进展如何？）" />
+        <div class="spread-pills" id="spreadPills">
+          <button class="spread-pill active" data-spread="single" onclick="selectSpread('single')">
+            <span class="sp-name">单张日运</span>
+            <span class="sp-sub">1 张</span>
+          </button>
+          <button class="spread-pill" data-spread="three" onclick="selectSpread('three')">
+            <span class="sp-name">三牌线性</span>
+            <span class="sp-sub">前主后饰</span>
+          </button>
+          <button class="spread-pill" data-spread="five" onclick="selectSpread('five')">
+            <span class="sp-name">五牌十字</span>
+            <span class="sp-sub">5 维洞察</span>
+          </button>
+          <button class="spread-pill" data-spread="nine" onclick="selectSpread('nine')">
+            <span class="sp-name">九宫格</span>
+            <span class="sp-sub">3×3 联动</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Random Shuffle / Draw Panel -->
+      <div class="panel-box" id="randomControlPanel">
+        <div class="deck-stage">
+          <div class="shuffle-stack" id="shuffleStack">
+            <div class="shuffle-card"></div>
+            <div class="shuffle-card"></div>
+            <div class="shuffle-card"></div>
+          </div>
+          <div class="row-flex" style="justify-content:center;">
+            <button class="btn" id="shuffleBtn" onclick="runShuffle()">↻ 仪式洗牌</button>
+            <button class="btn btn-primary" id="autoDrawBtn" onclick="autoDrawCards()">✦ 一键抽牌</button>
+          </div>
+          <div class="muted-hint" id="drawStatusHint" style="margin-top:8px;">
+            点击「仪式洗牌」后，可在下方牌带中手动点选，或直接「一键抽牌」
+          </div>
+        </div>
+        <div id="manualPickContainer" style="display:none;">
+          <div class="section-title" style="margin-top:8px;margin-bottom:2px;">
+            <span>凭直觉点选牌背</span>
+            <span class="tag-chip" id="pickProgressBadge">已选 0 / 1</span>
+          </div>
+          <div class="pick-deck-scroll" id="pickDeckScroll"></div>
+        </div>
+      </div>
+
+      <!-- Physical Entry Panel -->
+      <div class="panel-box" id="physicalControlPanel" style="display:none;">
+        <div class="section-title">
+          <span>实体牌复刻入口</span>
+          <span class="muted-hint">按顺序快速点选 1–36 号牌</span>
+        </div>
+        <p class="muted-hint" style="margin:0 0 10px;">
+          用你的实体雷诺曼抽完牌后，打开点选盘按位置录入，系统将完整复刻至牌桌并启用三牌连读、九宫联动与宫位透视分析。
+        </p>
+        <div class="row-flex">
+          <button class="btn btn-primary" onclick="openPhysicalModal()">◈ 打开 1–36 号快速录入盘</button>
+          <button class="btn btn-ghost btn-sm" onclick="resetTable()">清空当前牌桌</button>
+        </div>
+      </div>
+
+      <!-- Active Reading Table -->
+      <div id="readingTableSection" style="display:none;">
+        <div class="table-toolbar">
+          <div class="row-flex">
+            <span class="section-title" style="margin:0;" id="tableTitleLabel">牌桌排盘</span>
+            <button class="btn btn-sm" id="flipAllBtn" onclick="flipAllCards()">全部翻开</button>
+            <button class="btn btn-ghost btn-sm" onclick="resetTable()">重排</button>
+          </div>
+          <label class="toggle-switch" id="houseToggleWrap" style="display:none;">
+            <span>宫位透视</span>
+            <input type="checkbox" id="houseOverlayToggle" onchange="toggleHouseOverlay(this.checked)" />
+            <span class="toggle-track"></span>
+          </label>
+        </div>
+
+        <div class="spread-canvas">
+          <div id="nineHintBanner" class="muted-hint" style="display:none;text-align:center;margin-bottom:8px;">
+            点击任意已翻开的牌，高亮同排、同列、对角线与四角镜像；再次点击取消高亮
+          </div>
+          <div class="spread-grid" id="spreadGrid"></div>
+        </div>
+
+        <!-- Dynamic Analysis Box -->
+        <div id="readingAnalysisBox"></div>
+
+        <!-- Save to Journal Box -->
+        <div class="panel-box" id="saveJournalBox">
+          <div class="section-title">
+            <span>记录本次占卜</span>
+            <span class="muted-hint">本地持久化存储</span>
+          </div>
+          <textarea id="readingMemoInput" class="textarea-field" placeholder="写下你的个人断语、直觉联想或关键细节..."></textarea>
+          <div class="row-flex" style="justify-content:space-between;margin-top:9px;">
+            <select id="readingStatusSelect" class="select-field" style="width:auto;min-width:118px;padding:6px 10px;">
+              <option value="pending">标签：待验证</option>
+              <option value="accurate">标签：已应验</option>
+              <option value="partial">标签：部分偏差</option>
+            </select>
+            <button class="btn btn-primary" onclick="saveCurrentReading()">✦ 保存到占卜日记</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: 36牌图鉴 -->
+    <section class="tab-panel" id="tab-encyclopedia">
+      <div class="panel-box">
+        <div class="filter-bar">
+          <input id="encycSearch" class="input-field" type="search" placeholder="搜索编号、牌名、扑克花色或关键词（如：16、星星、财运、黑桃）..." oninput="renderEncyclopedia()" />
+          <div class="filter-chips" id="encycFilterChips">
+            <button class="chip-btn active" data-pol="all" onclick="setEncycFilter('all', this)">全部 (36)</button>
+            <button class="chip-btn" data-pol="pos" onclick="setEncycFilter('pos', this)">正面吉牌</button>
+            <button class="chip-btn" data-pol="neu" onclick="setEncycFilter('neu', this)">中性牌</button>
+            <button class="chip-btn" data-pol="neg" onclick="setEncycFilter('neg', this)">警示负牌</button>
+            <button class="chip-btn" data-pol="noted" onclick="setEncycFilter('noted', this)">已有私房笔记</button>
+          </div>
+        </div>
+        <div class="muted-hint" id="encycCountHint">点击任意牌面查看详尽牌义与「我的直觉笔记」</div>
+      </div>
+      <div class="encyc-grid" id="encycGrid"></div>
+    </section>
+
+    <!-- TAB 3: 占卜日记 -->
+    <section class="tab-panel" id="tab-journal">
+      <div class="panel-box">
+        <div class="filter-bar" style="margin-bottom:0;">
+          <input id="journalSearch" class="input-field" type="search" placeholder="搜索问卜事项、断语或出现的牌名..." oninput="renderJournal()" />
+          <div class="filter-chips" id="journalFilterChips">
+            <button class="chip-btn active" data-status="all" onclick="setJournalFilter('all', this)">全部记录</button>
+            <button class="chip-btn" data-status="pending" onclick="setJournalFilter('pending', this)">待验证</button>
+            <button class="chip-btn" data-status="accurate" onclick="setJournalFilter('accurate', this)">已应验</button>
+            <button class="chip-btn" data-status="partial" onclick="setJournalFilter('partial', this)">部分偏差</button>
+          </div>
+        </div>
+      </div>
+      <div id="journalList"></div>
+    </section>
+
+    <!-- TAB 4: 设置与备份 -->
+    <section class="tab-panel" id="tab-settings">
+      <div class="stats-grid" id="settingsStats">
+        <div class="stat-box">
+          <div class="stat-num" id="statJournalCount">0</div>
+          <div class="stat-label">占卜日记</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-num" id="statNotesCount">0</div>
+          <div class="stat-label">私房牌义笔记</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-num" id="statAccuracyRate">-</div>
+          <div class="stat-label">已验应验率</div>
+        </div>
+      </div>
+
+      <!-- 工作台交互与反馈偏好 -->
+      <div class="panel-box">
+        <div class="section-title"><span>工作台偏好与感官反馈</span></div>
+        <div class="pref-row">
+          <div>
+            <div style="font-size:13px;">九宫格默认开启「宫位透视」</div>
+            <div class="muted-hint">进入九宫格排盘时自动显示 1–9 底层宫位名</div>
+          </div>
+          <label class="toggle-switch">
+            <input type="checkbox" id="prefDefaultHouse" onchange="updatePref('defaultHouse', this.checked)" />
+            <span class="toggle-track"></span>
+          </label>
+        </div>
+        <div class="pref-row">
+          <div>
+            <div style="font-size:13px;">占卜仪式音效</div>
+            <div class="muted-hint">洗牌与翻牌时播放自定义音频或默认 Web Audio 合成音</div>
+          </div>
+          <label class="toggle-switch">
+            <input type="checkbox" id="prefSoundEnabled" onchange="updatePref('soundEnabled', this.checked)" />
+            <span class="toggle-track"></span>
+          </label>
+        </div>
+        <div class="pref-row">
+          <div>
+            <div style="font-size:13px;">移动端翻牌微震动</div>
+            <div class="muted-hint">调用设备触感马达（15ms 轻触），适合手机端与 APK</div>
+          </div>
+          <label class="toggle-switch">
+            <input type="checkbox" id="prefHapticEnabled" onchange="updatePref('hapticEnabled', this.checked)" />
+            <span class="toggle-track"></span>
+          </label>
+        </div>
+      </div>
+
+      <!-- 自定义卡面图集管理 (IndexedDB) -->
+      <div class="panel-box">
+        <div class="section-title">
+          <span>自定义卡面图集管理</span>
+          <span class="tag-chip" id="customDeckStatusChip">已定制 0 / 36</span>
+        </div>
+        <p class="muted-hint" style="margin:0 0 10px;">
+          图片自动压缩并存入本地 <strong>IndexedDB (LenormandAssetsDB)</strong>，不受 5MB 容量限制。未上传的牌面将自动回退为默认玄学 SVG 卡面。
+        </p>
+
+        <div class="asset-preview-row">
+          <div class="back-thumb" id="settingsBackThumb" title="当前卡背预览">
+            <svg viewBox="0 0 46 70" aria-hidden="true"><rect x="4" y="4" width="38" height="62" rx="3" fill="#f3e8cc" stroke="#4a3728"/><circle cx="23" cy="35" r="13" fill="none" stroke="#6b5340"/><path transform="rotate(0 23 35)" d="M23 22Q28 16 33 20Q28 26 23 22Z" fill="#789975" stroke="#4a3728" stroke-width=".6"/><path transform="rotate(45 23 35)" d="M23 22Q28 16 33 20Q28 26 23 22Z" fill="#789975" stroke="#4a3728" stroke-width=".6"/><path transform="rotate(90 23 35)" d="M23 22Q28 16 33 20Q28 26 23 22Z" fill="#789975" stroke="#4a3728" stroke-width=".6"/><path transform="rotate(135 23 35)" d="M23 22Q28 16 33 20Q28 26 23 22Z" fill="#789975" stroke="#4a3728" stroke-width=".6"/><path transform="rotate(180 23 35)" d="M23 22Q28 16 33 20Q28 26 23 22Z" fill="#789975" stroke="#4a3728" stroke-width=".6"/><path transform="rotate(225 23 35)" d="M23 22Q28 16 33 20Q28 26 23 22Z" fill="#789975" stroke="#4a3728" stroke-width=".6"/><path transform="rotate(270 23 35)" d="M23 22Q28 16 33 20Q28 26 23 22Z" fill="#789975" stroke="#4a3728" stroke-width=".6"/><path transform="rotate(315 23 35)" d="M23 22Q28 16 33 20Q28 26 23 22Z" fill="#789975" stroke="#4a3728" stroke-width=".6"/></svg>
+          </div>
+          <div style="flex:1;min-width:0;">
+            <div style="font-size:13px;color:var(--gold-bright);margin-bottom:2px;">
+              卡背图案 · <span id="customBackStatusText" class="muted-hint">默认鎏金星芒</span>
+            </div>
+            <div class="muted-hint" style="margin-bottom:8px;">用于洗牌牌叠、手选牌带与未翻开牌背（建议 2:3 竖图）</div>
+            <div class="row-flex">
+              <button class="btn btn-sm" onclick="document.getElementById('uploadBackInput').click()">↑ 上传卡背图片</button>
+              <button class="btn btn-ghost btn-sm" id="resetBackBtn" style="display:none;" onclick="resetSingleAsset('card_back', '默认卡背已恢复')">还原卡背</button>
+              <input id="uploadBackInput" type="file" accept="image/*" style="display:none;" onchange="handleBackImageUpload(event)" />
+            </div>
+          </div>
+        </div>
+
+        <div class="row-flex" style="margin-bottom:8px;">
+          <button class="btn btn-primary btn-sm" onclick="document.getElementById('batchCardUploadInput').click()">✦ 批量上传卡面（自动匹配 1–36）</button>
+          <button class="btn btn-sm" onclick="openCustomDeckModal()">◈ 逐张管理 (1–36)</button>
+          <button class="btn btn-danger btn-sm" onclick="restoreAllDefaultCards()">一键恢复默认卡面</button>
+          <input id="batchCardUploadInput" type="file" accept="image/*" multiple style="display:none;" onchange="handleBatchCardUpload(event)" />
+          <input id="singleCardUploadInput" type="file" accept="image/*" style="display:none;" onchange="handleSingleCardUpload(event)" />
+        </div>
+        <div class="muted-hint">
+          批量命名示例：<code>01_骑士.png</code>、<code>24.jpg</code>、<code>card-36.webp</code>（文件名含 1–36 数字即可自动绑定）
+        </div>
+      </div>
+
+      <!-- 自定义音效管理 (IndexedDB) -->
+      <div class="panel-box">
+        <div class="section-title">
+          <span>自定义音效管理</span>
+          <span class="muted-hint">IndexedDB 离线存储</span>
+        </div>
+
+        <div class="audio-row">
+          <div>
+            <div style="font-size:13px;color:var(--text-main);">洗牌音效</div>
+            <div class="muted-hint" id="audioShuffleStatus">当前：默认 Web Audio 模拟刷牌声</div>
+          </div>
+          <div class="row-flex" style="gap:5px;">
+            <button class="btn btn-ghost btn-sm" onclick="SoundEngine.playShuffle(true)">▶ 试听</button>
+            <button class="btn btn-sm" onclick="document.getElementById('uploadShuffleAudioInput').click()">↑ 上传音频</button>
+            <button class="btn btn-danger btn-sm" id="resetShuffleAudioBtn" style="display:none;" onclick="resetSingleAsset('audio_shuffle', '已恢复默认洗牌音效')">还原</button>
+            <input id="uploadShuffleAudioInput" type="file" accept="audio/*" style="display:none;" onchange="handleAudioUpload(event, 'audio_shuffle')" />
+          </div>
+        </div>
+
+        <div class="audio-row">
+          <div>
+            <div style="font-size:13px;color:var(--text-main);">翻牌音效</div>
+            <div class="muted-hint" id="audioFlipStatus">当前：默认 Web Audio 翻纸清脆铃音</div>
+          </div>
+          <div class="row-flex" style="gap:5px;">
+            <button class="btn btn-ghost btn-sm" onclick="SoundEngine.playFlip(true)">▶ 试听</button>
+            <button class="btn btn-sm" onclick="document.getElementById('uploadFlipAudioInput').click()">↑ 上传音频</button>
+            <button class="btn btn-danger btn-sm" id="resetFlipAudioBtn" style="display:none;" onclick="resetSingleAsset('audio_flip', '已恢复默认翻牌音效')">还原</button>
+            <input id="uploadFlipAudioInput" type="file" accept="audio/*" style="display:none;" onchange="handleAudioUpload(event, 'audio_flip')" />
+          </div>
+        </div>
+      </div>
+
+      <!-- JSON 数据导出与恢复 -->
+      <div class="panel-box">
+        <div class="section-title"><span>JSON 文本数据导出与恢复</span></div>
+        <p class="muted-hint" style="margin:0 0 10px;">
+          导出/恢复占卜日记、36 牌私房直觉笔记与工作台偏好设置（大体积自定义图片与音频独立存放在本机 IndexedDB 中）。
+        </p>
+        <div class="row-flex" style="margin-bottom:10px;">
+          <button class="btn btn-primary" onclick="exportBackupJSON()">↓ 一键导出 JSON 备份</button>
+          <button class="btn" onclick="document.getElementById('importFileInput').click()">↑ 选择 JSON 文件恢复</button>
+          <input id="importFileInput" type="file" accept=".json,application/json" style="display:none;" onchange="handleImportFile(event)" />
+        </div>
+        <details style="margin-top:8px;">
+          <summary class="muted-hint" style="cursor:pointer;">移动端 WebView 备用通道（复制/粘贴 JSON 文本）</summary>
+          <div style="margin-top:8px;">
+            <textarea id="jsonManualArea" class="textarea-field" placeholder="点击下方「生成备份文本」可复制，或将备份 JSON 粘贴此处后点击「从文本恢复」"></textarea>
+            <div class="row-flex" style="margin-top:8px;">
+              <button class="btn btn-sm" onclick="fillBackupTextarea()">生成备份文本</button>
+              <button class="btn btn-sm" onclick="importFromTextarea()">从文本恢复</button>
+            </div>
+          </div>
+        </details>
+      </div>
+
+      <div class="panel-box">
+        <div class="section-title"><span>数据管理</span></div>
+        <div class="row-flex">
+          <button class="btn btn-danger btn-sm" onclick="clearAllData()">清空全部日记与私房笔记</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Bottom Tab Navigation -->
+  <nav class="bottom-nav" aria-label="主导航">
+    <button class="nav-btn active" data-tab="draw" onclick="switchTab('draw')">
+      <svg viewBox="0 0 40 40" aria-hidden="true"><g stroke="#4a3728" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" fill="#fbf0d6"><rect x="17" y="5" width="17" height="26" rx="3" fill="#789975" transform="rotate(12 25 18)"/><rect x="8" y="8" width="18" height="27" rx="3" transform="rotate(-7 17 21)"/><path d="M17 29V20Q11 21 11 15Q17 15 17 20Q18 14 23 14Q23 20 17 21" fill="#789975"/></g></svg>
+      <span>抽牌排盘</span>
+    </button>
+    <button class="nav-btn" data-tab="encyclopedia" onclick="switchTab('encyclopedia')">
+      <svg viewBox="0 0 40 40" aria-hidden="true"><g stroke="#4a3728" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" fill="#fbf0d6"><path d="M9 7H31V35H12Q9 35 9 32Z" fill="#c9925a"/><path d="M12 30H31M20 26V13"/><path d="M20 18Q14 18 14 13Q20 13 20 18M20 22Q27 22 27 16Q20 16 20 22" fill="#789975"/></g></svg>
+      <span>36牌图鉴</span>
+    </button>
+    <button class="nav-btn" data-tab="journal" onclick="switchTab('journal')">
+      <svg viewBox="0 0 40 40" aria-hidden="true"><g stroke="#4a3728" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" fill="#fbf0d6"><rect x="7" y="8" width="23" height="28" rx="3" fill="#e5b869"/><path d="M5 14h5M5 21h5M5 28h5"/><path d="M36 3Q22 8 18 30Q32 24 36 3ZM15 36L30 10"/></g></svg>
+      <span>占卜日记</span>
+    </button>
+    <button class="nav-btn" data-tab="settings" onclick="switchTab('settings')">
+      <svg viewBox="0 0 40 40" aria-hidden="true"><g stroke="#4a3728" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" fill="#fbf0d6"><path d="M14 5l3 1 3-1 1 4 4 2-2 3 1 4-4 1-3 3-3-3-4-1 1-4-2-3 4-2Z" fill="#b9b4a8"/><circle cx="17" cy="14" r="3"/><rect x="21" y="20" width="15" height="17" rx="4" fill="#e5b869"/><path d="M22 20v-3h13v3M25 28h7"/></g></svg>
+      <span>设置与备份</span>
+    </button>
+  </nav>
+</div>
+
+<!-- Modal 1: Card Detail & Personal Intuition Note -->
+<div class="modal-backdrop" id="cardDetailModal" onclick="if(event.target===this) closeModal('cardDetailModal')">
+  <div class="modal-sheet">
+    <div class="modal-head">
+      <h2 class="modal-title" id="detailModalTitle">牌义详析</h2>
+      <button class="modal-close" onclick="closeModal('cardDetailModal')" aria-label="关闭">×</button>
+    </div>
+    <div class="modal-body" id="detailModalBody"></div>
+  </div>
+</div>
+
+<!-- Modal 2: Physical Card Entry Modal -->
+<div class="modal-backdrop" id="physicalModal" onclick="if(event.target===this) closeModal('physicalModal')">
+  <div class="modal-sheet">
+    <div class="modal-head">
+      <h2 class="modal-title" id="physModalTitle">实体牌快速录入</h2>
+      <button class="modal-close" onclick="closeModal('physicalModal')" aria-label="关闭">×</button>
+    </div>
+    <div class="modal-body">
+      <div class="muted-hint" style="margin-bottom:6px;">点选下方槽位可定位修改，点击 1–36 牌号自动填入当前槽位：</div>
+      <div class="phys-slots" id="physSlotsRow"></div>
+      <input id="physSearchInput" class="input-field" type="search" placeholder="快速过滤序号或牌名（如 24、爱心）..." oninput="renderPhysicalGrid()" />
+      <div class="phys-grid" id="physCardGrid"></div>
+      <div class="row-flex" style="justify-content:space-between;margin-top:14px;">
+        <button class="btn btn-ghost btn-sm" onclick="clearPhysicalSelection()">清空已选</button>
+        <button class="btn btn-primary" id="physConfirmBtn" onclick="confirmPhysicalSpread()">确认上桌分析</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Modal 3: Edit Journal Note Modal -->
+<div class="modal-backdrop" id="editJournalModal" onclick="if(event.target===this) closeModal('editJournalModal')">
+  <div class="modal-sheet">
+    <div class="modal-head">
+      <h2 class="modal-title">编辑占卜日记与验卦状态</h2>
+      <button class="modal-close" onclick="closeModal('editJournalModal')" aria-label="关闭">×</button>
+    </div>
+    <div class="modal-body">
+      <input type="hidden" id="editJournalId" />
+      <div style="margin-bottom:10px;">
+        <div class="muted-hint" style="margin-bottom:4px;">验卦状态</div>
+        <select id="editJournalStatus" class="select-field">
+          <option value="pending">待验证</option>
+          <option value="accurate">已应验</option>
+          <option value="partial">部分偏差</option>
+        </select>
+      </div>
+      <div style="margin-bottom:12px;">
+        <div class="muted-hint" style="margin-bottom:4px;">个人断语与复盘反馈</div>
+        <textarea id="editJournalNotes" class="textarea-field" style="min-height:110px;"></textarea>
+      </div>
+      <div class="row-flex" style="justify-content:flex-end;">
+        <button class="btn btn-ghost" onclick="closeModal('editJournalModal')">取消</button>
+        <button class="btn btn-primary" onclick="saveEditedJournal()">保存修改</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Modal 4: Custom 36 Cards Manager Modal -->
+<div class="modal-backdrop" id="customDeckModal" onclick="if(event.target===this) closeModal('customDeckModal')">
+  <div class="modal-sheet">
+    <div class="modal-head">
+      <h2 class="modal-title">自定义卡面管理（1–36 号）</h2>
+      <button class="modal-close" onclick="closeModal('customDeckModal')" aria-label="关闭">×</button>
+    </div>
+    <div class="modal-body">
+      <div class="row-flex" style="justify-content:space-between;margin-bottom:8px;">
+        <span class="muted-hint">点击任意牌的「上传」可单独绑定图片，图片自动压缩存至 IndexedDB</span>
+        <button class="btn btn-sm btn-primary" onclick="document.getElementById('batchCardUploadInput').click()">✦ 批量匹配上传</button>
+      </div>
+      <div class="custom-deck-grid" id="customDeckGrid"></div>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toastEl"></div>
+
+<script src="js/app.js"></script>
+
+<script src="js/grand-tableau.js"></script>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<filter id="wc-pencil" x="-5%" y="-5%" width="110%" height="110%"><feTurbulence type="fractalNoise" baseFrequency=".045" numOctaves="2" seed="7" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="1.8" xChannelSelector="R" yChannelSelector="G"/></filter>
+<linearGradient id="wc-sky" x2="0" y2="1"><stop stop-color="#5fb2e6"/><stop offset="1" stop-color="#d5f0f8"/></linearGradient>
+<radialGradient id="wc-cloud" cx=".4" cy=".3" r=".8"><stop stop-color="#fff"/><stop offset=".7" stop-color="#f6f3ec"/><stop offset="1" stop-color="#cbd8e6"/></radialGradient>
+<linearGradient id="wc-grass" x2="0" y2="1"><stop stop-color="#b5da6c"/><stop offset="1" stop-color="#5c9c4a"/></linearGradient>
+<linearGradient id="wc-amber" x2="0" y2="1"><stop stop-color="#ffdf8a"/><stop offset="1" stop-color="#e8873f"/></linearGradient>
+<linearGradient id="wc-forest" x2="0" y2="1"><stop stop-color="#3f7d5a"/><stop offset="1" stop-color="#17412f"/></linearGradient>
+<linearGradient id="wc-brick" x2="0" y2="1"><stop stop-color="#d9735a"/><stop offset="1" stop-color="#9c4334"/></linearGradient>
+<linearGradient id="wc-mist" x2="0" y2="1"><stop stop-color="#a9c3da"/><stop offset="1" stop-color="#6c88ab"/></linearGradient>
+<linearGradient id="wc-night" x2="0" y2="1"><stop stop-color="#141d48"/><stop offset=".65" stop-color="#34487f"/><stop offset="1" stop-color="#6b6c9c"/></linearGradient>
+</defs></svg>
+<script src="js/card-art.js"></script>
+
+<script src="js/card-images.js"></script>
+<script src="js/settings-fix.js"></script>
+<script src="js/deep-reading.js"></script>
+<script src="js/pwa.js"></script>
+</body>
+</html>
